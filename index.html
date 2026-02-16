@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>AI Smart Calculator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+    margin:0;
+    font-family:Segoe UI;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    background:linear-gradient(135deg,#141e30,#243b55);
+    color:white;
+}
+.container{
+    width:450px;
+    padding:25px;
+    border-radius:20px;
+    background:rgba(255,255,255,0.1);
+    backdrop-filter:blur(12px);
+    text-align:center;
+}
+input{
+    width:100%;
+    padding:10px;
+    margin-top:10px;
+    border-radius:8px;
+    border:none;
+    font-size:16px;
+}
+button{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border:none;
+    border-radius:10px;
+    font-weight:bold;
+    cursor:pointer;
+    font-size:15px;
+}
+.calc{background:#4caf50;}
+.voice{background:#00c6ff;}
+.translate{background:#ff9800;}
+#result,#translation{
+    margin-top:15px;
+    font-size:18px;
+}
+.history{
+    margin-top:15px;
+    max-height:120px;
+    overflow-y:auto;
+    font-size:13px;
+}
+.history div{
+    border-bottom:1px solid rgba(255,255,255,0.2);
+    padding:4px 0;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h1>🤖 AI Smart Calculator</h1>
+
+<input type="text" id="inputBox" placeholder="Type: 2+3+5 or (5+3)*2 or 20%">
+<button class="calc" onclick="calculate()">Calculate</button>
+<button class="voice" onclick="startListening()">Voice Input</button>
+
+<hr style="margin:15px 0; opacity:0.3;">
+
+<input type="text" id="hindiInput" placeholder="Hindi to English">
+<button class="translate" onclick="translateText()">Translate</button>
+
+<div id="result"></div>
+<div id="translation"></div>
+<div class="history" id="history"></div>
+
+</div>
+
+<script>
+
+// ============ SAFE CALCULATION ENGINE (BODMAS) ============
+
+function safeEval(expression){
+    try{
+        if(!/^[0-9+\-*/().%\s]+$/.test(expression))
+            return "Invalid Expression";
+
+        // Convert % into /100
+        expression = expression.replace(/(\d+)%/g, "($1/100)");
+
+        return Function('"use strict";return (' + expression + ')')();
+    }
+    catch{
+        return "Error";
+    }
+}
+
+function calculate(){
+    let input = document.getElementById("inputBox").value;
+
+    let result = safeEval(input);
+
+    document.getElementById("result").innerHTML = "Answer: " + result;
+    addHistory(input + " = " + result);
+}
+
+// ============ VOICE SUPPORT ============
+
+function startListening(){
+    const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang="en-US";
+    recognition.start();
+
+    recognition.onresult = function(event){
+        let text = event.results[0][0].transcript;
+
+        document.getElementById("inputBox").value = text;
+
+        let result = safeEval(
+            text.replace(/plus/gi,"+")
+                .replace(/minus/gi,"-")
+                .replace(/multiply/gi,"*")
+                .replace(/into/gi,"*")
+                .replace(/divide/gi,"/")
+        );
+
+        document.getElementById("result").innerHTML = "Answer: " + result;
+        addHistory(text + " = " + result);
+        speak(result);
+    }
+}
+
+// ============ SPEECH OUTPUT ============
+
+function speak(text){
+    let speech = new SpeechSynthesisUtterance("The answer is " + text);
+    speech.lang="en-US";
+    window.speechSynthesis.speak(speech);
+}
+
+// ============ HINDI TO ENGLISH TRANSLATE ============
+// Using Google Translate public API
+
+async function translateText(){
+    let text = document.getElementById("hindiInput").value;
+
+    let url = "https://api.mymemory.translated.net/get?q="
+        + encodeURIComponent(text) + "&langpair=hi|en";
+
+    try{
+        let res = await fetch(url);
+        let data = await res.json();
+        document.getElementById("translation").innerHTML =
+            "Translation: " + data.responseData.translatedText;
+    }
+    catch{
+        document.getElementById("translation").innerHTML =
+            "Translation error";
+    }
+}
+
+// ============ HISTORY ============
+
+function addHistory(entry){
+    let history=document.getElementById("history");
+    let div=document.createElement("div");
+    div.textContent=entry;
+    history.prepend(div);
+}
+
+</script>
+
+</body>
+</html>
